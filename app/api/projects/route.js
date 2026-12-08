@@ -23,7 +23,7 @@ async function getGitHubProjects() {
       return await metadata.json();
     } catch { return null; }
   }));
-  return records.filter(Boolean);
+  return records.filter(record => record && !record.deletedAt);
 }
 
 async function getLegacyBlobProjects() {
