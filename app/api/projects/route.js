@@ -1,22 +1,31 @@
-import { list } from "@vercel/blob";
-
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+const OWNER = "godofgamerz2013-ui";
+const REPO = "showcase-your-project";
+const BRANCH = "main";
+
 export async function GET() {
   try {
-    const { blobs } = await list({ prefix: "submissions/", limit: 100 });
-    const records = await Promise.all(blobs.map(async (blob) => {
+    const response = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/Showcased?ref=${BRANCH}`, {
+      headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+      cache: "no-store",
+    });
+    if (response.status === 404) return Response.json({ projects: [] }, { headers: { "Cache-Control": "no-store" } });
+    if (!response.ok) throw new Error(`GitHub gallery request failed (${response.status})`);
+    const entries = await response.json();
+    const folders = Array.isArray(entries) ? entries.filter(item => item.type === "dir") : [];
+    const records = await Promise.all(folders.map(async folder => {
       try {
-        const response = await fetch(blob.url, { cache: "no-store" });
-        if (!response.ok) return null;
-        return await response.json();
+        const metadata = await fetch(`https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${encodeURI(folder.path)}/project.json`, { cache: "no-store" });
+        if (!metadata.ok) return null;
+        return await metadata.json();
       } catch { return null; }
     }));
     const projects = records.filter(Boolean).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     return Response.json({ projects }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("Gallery fetch failed:", error);
-    return Response.json({ projects: [], error: "Gallery storage is not configured yet." }, { status: 200 });
+    console.error("GitHub gallery fetch failed:", error);
+    return Response.json({ projects: [], error: "Could not load projects from GitHub." }, { status: 200, headers: { "Cache-Control": "no-store" } });
   }
 }
