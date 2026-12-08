@@ -1,4 +1,5 @@
 import { put } from "@vercel/blob";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -44,6 +45,10 @@ export async function POST(request) {
     if (files.some(f => !f.url || !f.name || !Number.isFinite(f.size) || f.size > 20 * 1024 * 1024)) return Response.json({ error: "One or more files are invalid or over 20 MB." }, { status: 400 });
 
     const id = crypto.randomUUID();
+    const editKey = randomBytes(32).toString("hex");
+    const ip = (request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || "unknown").split(",")[0].trim();
+    const editTokenHash = createHash("sha256").update(editKey).digest("hex");
+    const ipHash = createHmac("sha256", token).update(ip).digest("hex");
     const folder = `Showcased/${slugify(title)}-${id.slice(0, 8)}`;
     const tree = [];
     const savedFiles = [];
@@ -69,7 +74,7 @@ export async function POST(request) {
       id, title, description, readme, files: savedFiles,
       createdAt: new Date().toISOString(),
       githubUrl: projectUrl,
-      folder,
+      folder, editTokenHash, ipHash,
     };
     const metadataBlob = await github(`/repos/${OWNER}/${REPO}/git/blobs`, token, {
       method: "POST",
@@ -97,7 +102,7 @@ export async function POST(request) {
       access: "public", addRandomSuffix: false, contentType: "application/json", cacheControlMaxAge: 60,
     }).catch(error => console.warn("Optional Blob index write failed:", error));
 
-    return Response.json({ ok: true, id, githubUrl: projectUrl, url: projectUrl });
+    return Response.json({ ok: true, id, githubUrl: projectUrl, url: projectUrl }, { headers: { "Set-Cookie": "showcase_edit_" + id + "=" + editKey + "; HttpOnly; Secure; SameSite=Strict; Path=/api/projects/" + id + "; Max-Age=31536000" } });
   } catch (error) {
     console.error("Project submission failed:", error);
     return Response.json({ error: error.message || "Could not publish your project to GitHub." }, { status: 500 });
