@@ -63,10 +63,36 @@ export default function Home() {
       if (!response.ok) throw new Error(result.error || "Submission failed.");
       setTitle(""); setDescription(""); setReadme(""); setFiles([]);
       e.target.reset();
-      setMessage(result.githubUrl ? `Project published to GitHub: ${result.githubUrl}` : "Project published! It’s now visible in the public gallery.");
+      setMessage(result.githubUrl ? `Project published! This browser keeps its private edit key. ${result.githubUrl}` : "Project published! It’s now visible in the public gallery.");
       await refresh();
     } catch (err) { setMessage(err.message || "Something went wrong. Please try again."); }
     finally { setBusy(false); }
+  }
+
+
+  async function manageProject(project, action) {
+    if (action === "delete" && !window.confirm("Remove this project from the public gallery?")) return;
+    let payload = {};
+    if (action === "edit") {
+      const nextTitle = window.prompt("Project name", project.title);
+      if (nextTitle === null) return;
+      const nextDescription = window.prompt("Short description", project.description);
+      if (nextDescription === null) return;
+      const nextReadme = window.prompt("README / extra details", project.readme || "");
+      if (nextReadme === null) return;
+      payload = { title: nextTitle, description: nextDescription, readme: nextReadme };
+    }
+    try {
+      const response = await fetch("/api/projects/" + encodeURIComponent(project.id), {
+        method: action === "delete" ? "DELETE" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        ...(action === "edit" ? { body: JSON.stringify(payload) } : {})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not update project.");
+      setMessage(action === "delete" ? "Project removed from the gallery." : "Project updated.");
+      await refresh();
+    } catch (error) { setMessage(error.message); }
   }
 
   return <main>
@@ -96,7 +122,7 @@ export default function Home() {
       </form>
     </div></section>
     <section className="gallery wrap" id="gallery"><div className="gallery-head"><div><div className="eyebrow">02 / THE WALL</div><h2>Made by the <span>community.</span></h2><p>Fresh ideas, experiments and creations from everyone.</p></div><div className="gallery-tools"><label className="search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a project..." /></label><button className="refresh" onClick={refresh} aria-label="Refresh gallery">↻</button></div></div>
-      {loading ? <div className="empty">Loading projects…</div> : filtered.length === 0 ? <div className="empty"><div className="empty-symbol">✳</div><h3>{query ? "No matches yet." : "The wall is yours to start."}</h3><p>{query ? "Try another search." : "Be the first to share something you’ve made."}</p><a href="#submit" className="secondary">Submit the first project ↗</a></div> : <div className="project-grid">{filtered.map((p,i)=><article className="project-card" key={p.id}><div className="project-card-top"><span className={`project-symbol tone-${i%4}`}>{["✳","⌘","◈","✦"][i%4]}</span><span className="project-date">{new Date(p.createdAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</span></div><h3>{p.title}</h3><p>{p.description}</p>{p.readme && <details><summary>Read more</summary><pre>{p.readme}</pre></details>}<div className="project-files">{(p.files||[]).map((f,j)=><a href={f.url} target="_blank" rel="noreferrer" key={j}>↗ {f.name} <small>{prettySize(f.size)}</small></a>)}</div><div className="project-card-foot"><a href={p.githubUrl} target="_blank" rel="noreferrer">↗ View GitHub project</a><span>#{String(i+1).padStart(3,"0")}</span></div></article>)}</div>}
+      {loading ? <div className="empty">Loading projects…</div> : filtered.length === 0 ? <div className="empty"><div className="empty-symbol">✳</div><h3>{query ? "No matches yet." : "The wall is yours to start."}</h3><p>{query ? "Try another search." : "Be the first to share something you’ve made."}</p><a href="#submit" className="secondary">Submit the first project ↗</a></div> : <div className="project-grid">{filtered.map((p,i)=><article className="project-card" key={p.id}><div className="project-card-top"><span className={`project-symbol tone-${i%4}`}>{["✳","⌘","◈","✦"][i%4]}</span><span className="project-date">{new Date(p.createdAt).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</span></div><h3>{p.title}</h3><p>{p.description}</p>{p.readme && <details><summary>Read more</summary><pre>{p.readme}</pre></details>}<div className="project-files">{(p.files||[]).map((f,j)=><a href={f.url} target="_blank" rel="noreferrer" key={j}>↗ {f.name} <small>{prettySize(f.size)}</small></a>)}</div><div className="project-owner-tools"><button type="button" onClick={()=>manageProject(p,"edit")}>Edit</button><button type="button" onClick={()=>manageProject(p,"delete")}>Remove</button></div><div className="project-card-foot"><a href={p.githubUrl} target="_blank" rel="noreferrer">↗ View GitHub project</a><span>#{String(i+1).padStart(3,"0")}</span></div></article>)}</div>}
     </section>
     <footer className="footer"><div className="wrap footer-inner"><a className="brand" href="#"><span className="brand-mark">S</span> showcase<span className="dot">.</span></a><span>Built to put good projects out into the world.</span><a href="#submit">Share yours ↑</a></div></footer>
   </main>;
