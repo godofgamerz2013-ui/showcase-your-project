@@ -32,7 +32,7 @@ export default function BuyWise() {
   const visible = useMemo(() => {
     let list = [...products,...customItems].filter(p => (category === "All" || p.category === category) && (p.name+" "+p.category+" "+p.retailer).toLowerCase().includes(query.toLowerCase()));
     if(sort === "low") list.sort((a,b)=>a.price+a.shipping-b.price-b.shipping);
-    if(sort === "high") list.sort((a,b)=>b.price+a.shipping-a.price-b.shipping);
+    if(sort === "high") list.sort((a,b)=>(b.price+b.shipping)-(a.price+a.shipping));
     return list;
   },[query,category,sort,customItems]);
 
