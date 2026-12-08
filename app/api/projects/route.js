@@ -35,7 +35,7 @@ async function getLegacyBlobProjects() {
         return response.ok ? await response.json() : null;
       } catch { return null; }
     }));
-    return records.filter(Boolean);
+    return records.filter(record => record && !record.deletedAt);
   } catch { return []; }
 }
 
@@ -45,7 +45,7 @@ export async function GET() {
     const byId = new Map();
     for (const project of legacyProjects) byId.set(project.id, project);
     for (const project of githubProjects) byId.set(project.id, project);
-    const projects = [...byId.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const projects = [...byId.values()].filter(p => !p.deletedAt).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(({ editTokenHash, ipHash, ...publicProject }) => ({ ...publicProject, ownerControlsAvailable: Boolean(editTokenHash) }));
     return Response.json({ projects }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("GitHub gallery fetch failed:", error);
